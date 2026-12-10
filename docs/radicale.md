@@ -50,26 +50,24 @@ un forward-auth **casserait la synchro**. La protection repose sur les couches s
 
 ## Créer ou modifier un compte
 
-Le hash se calcule **sur le poste**, le mot de passe n'apparaît jamais dans le dépôt :
+Le hash se calcule **sur le poste**, le mot de passe n'apparaît jamais dans le dépôt. Le script
+demande le mot de passe (`htpasswd -nB`), puis chiffre la ligne obtenue avec SOPS :
 
 ```bash
-htpasswd -nB lucas            # demande le mot de passe, affiche lucas:$2y$05$...
-sops secrets/vps/radicale.env # éditeur : ajouter la ligne ci-dessous
+scripts/radicale-user.sh lucas
 ```
 
-```dotenv
-RADICALE_USER_LUCAS='lucas:$2y$05$...'
-```
-
-- une ligne `RADICALE_USER_<NOM>` par compte ;
-- les guillemets simples sont retirés au rendu, le reste de la ligne est copié tel quel dans `users`.
+Il écrit une ligne `RADICALE_USER_<NOM>='nom:$2y$05$...'` par compte dans
+`secrets/vps/radicale.env` (chiffré). Créer le fichier ne demande que la clé publique de
+`.sops.yaml` ; ajouter un compte à un fichier existant demande aussi la clé privée age (lecture).
+Au rendu, les guillemets sont retirés et la valeur est copiée telle quelle dans `users`.
 
 Puis commit, push, et **Deploy** de la stack `radicale` dans Komodo (le `pre_deploy` régénère `users`).
 
 ## Premier déploiement
 
 1. Le DNS est déjà couvert : `*.lucasmasse.net` pointe vers le VPS.
-2. Créer `secrets/vps/radicale.env` (section précédente), commit et push.
+2. Créer `secrets/vps/radicale.env` avec `scripts/radicale-user.sh` (section précédente), commit et push.
 3. Fusionner la branche, laisser le resource sync créer la stack, puis **Deploy**.
 4. Dans quanban : Fichier > Compte CalDAV, adresse `https://cal.lucasmasse.net/`, utilisateur et mot
    de passe. Les calendriers des contextes (ESEO, HUTC, Perso) sont créés à la première synchro.
