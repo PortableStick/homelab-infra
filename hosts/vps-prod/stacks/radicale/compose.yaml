@@ -1,0 +1,71 @@
+services:
+  radicale:
+    # Construite localement depuis l'image officielle épinglée (voir Dockerfile) : ajoute le serveur
+    # HTTP de production cheroot. Komodo la construit avant le déploiement (run_build).
+    build: .
+    image: radicale-cheroot:3.9.3
+    pull_policy: build
+    container_name: radicale
+    restart: unless-stopped
+    command: ["--config", "/config/config"]
+    # Utilisateur `radicale` de l'image. Le fichier `users` est rendu par pre_deploy (sops -d) et
+    # chown 1000:1000, chmod 600 (voir komodo/stacks.toml).
+    user: "1000:1000"
+    # Durcissement : système de fichiers en lecture seule, aucune capability, pas d'élévation.
+    # Seuls le volume de données et /tmp (tmpfs) sont inscriptibles.
+    read_only: true
+    cap_drop:
+      - ALL
+    security_opt:
+      - no-new-privileges:true
+    tmpfs:
+      - /tmp:size=16m,mode=1777
+    pids_limit: 128
+    mem_limit: 256m
+    cpus: 1.0
+    volumes:
+      - ./config:/config/config:ro
+      - ./users:/config/users:ro
+      # Volume nommé : Docker l'initialise avec le propriétaire de /var/lib/radicale dans l'image
+      # (uid 1000), sans étape manuelle sur l'hôte.
+      - radicale-data:/var/lib/radicale
+    healthcheck:
+      # Sans identifiants, un PROPFIND doit répondre 401 : preuve qu'il écoute et que l'auth est active.
+      test: ["CMD-SHELL", "curl -s -o /dev/null -w '%{http_code}' -X PROPFIND http://127.0.0.1:5232/ | grep -q 401"]
+      interval: 60s
+      timeout: 5s
+      retries: 3
+    networks:
+      - frontend
+    labels:
+      - "traefik.enable=true"
+      - "traefik.docker.network=frontend"
+      - "traefik.http.routers.radicale.rule=Host(`cal.lucasmasse.net`)"
+      - "traefik.http.routers.radicale.entrypoints=websecure"
+      - "traefik.http.routers.radicale.tls=true"
+      - "traefik.http.routers.radicale.middlewares=radicale-wellknown,radicale-ratelimit,radicale-inflight,radicale-body,radicale-hide"
+      # Découverte CalDAV (RFC 6764) : /.well-known/caldav -> racine du serveur
+      - "traefik.http.middlewares.radicale-wellknown.redirectregex.regex=^https://cal\\.lucasmasse\\.net/\\.well-known/(caldav|carddav)/?$$"
+      - "traefik.http.middlewares.radicale-wellknown.redirectregex.replacement=https://cal.lucasmasse.net/"
+      - "traefik.http.middlewares.radicale-wellknown.redirectregex.permanent=true"
+      # Limitation de débit par IP source : large pour une synchro légitime (rafales de REPORT/PUT),
+      # bloquante pour un essai de mots de passe en masse (qui subit aussi le délai de Radicale).
+      - "traefik.http.middlewares.radicale-ratelimit.ratelimit.average=10"
+      - "traefik.http.middlewares.radicale-ratelimit.ratelimit.period=1s"
+      - "traefik.http.middlewares.radicale-ratelimit.ratelimit.burst=60"
+      # Pas plus de 20 requêtes simultanées par IP
+      - "traefik.http.middlewares.radicale-inflight.inflightreq.amount=20"
+      # Corps de requête plafonné à 10 Mo (un événement ou une tâche iCalendar pèse quelques Ko)
+      - "traefik.http.middlewares.radicale-body.buffering.maxRequestBodyBytes=10485760"
+      # Ne pas annoncer le serveur et la version de Python
+      - "traefik.http.middlewares.radicale-hide.headers.customresponseheaders.Server="
+      - "traefik.http.services.radicale.loadbalancer.server.port=5232"
+
+volumes:
+  radicale-data:
+    name: radicale-data
+
+networks:
+  frontend:
+    name: frontend
+    external: true

@@ -1,0 +1,36 @@
+# Radicale - serveur CalDAV de quanban (https://radicale.org/v3.html)
+
+[server]
+# Serveur HTTP de production (installé par le Dockerfile), à la place du serveur de test intégré
+type = cheroot
+hosts = 0.0.0.0:5232
+# Garde-fous contre l'épuisement des ressources (Traefik limite aussi en amont)
+max_connections = 20
+max_content_length = 10000000
+timeout = 30
+
+[auth]
+type = htpasswd
+htpasswd_filename = /config/users
+htpasswd_encryption = bcrypt
+# Délai imposé après chaque échec d'authentification : freine l'essai de mots de passe
+delay = 2
+realm = CalDAV
+
+[rights]
+# Chaque utilisateur ne voit que ses propres calendriers
+type = owner_only
+
+[storage]
+filesystem_folder = /var/lib/radicale/collections
+# Historique Git de chaque modification (retour arrière possible sur n'importe quel changement,
+# y compris ceux d'un agent ou d'un bug de synchro). Identité passée en -c : HOME est en lecture seule.
+hook = git init -q . 2>/dev/null; git add -A && (git diff --cached --quiet || git -c user.name=radicale -c user.email=radicale@localhost commit -qm "Changements de %(user)s")
+
+[web]
+# Interface web désactivée : les clients (quanban, DAVx5, Thunderbird) parlent CalDAV directement
+type = none
+
+[logging]
+level = info
+mask_passwords = True
