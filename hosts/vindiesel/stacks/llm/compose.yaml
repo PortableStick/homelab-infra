@@ -61,6 +61,10 @@ services:
       - "1"
       - "--spec-type"
       - "draft-mtp"
+      # Pas de phase de réflexion par défaut : à ~8 tok/s, le thinking ajoutait
+      # 20-60 s avant le 1er mot visible (2/3 des tokens d'une réponse courte).
+      - "--reasoning"
+      - "off"
       - "--jinja"
       - "--no-webui"
       - "--metrics"
