@@ -133,6 +133,23 @@ services:
       WEB_SEARCH_RESULT_COUNT: "5"
       # Résultats injectés tels quels, sans modèle d'embedding (CPU déjà saturé).
       BYPASS_WEB_SEARCH_EMBEDDING_AND_RETRIEVAL: "true"
+      # Seulement les extraits SearXNG, pas les pages complètes : le prompt est
+      # traité à ~35 tok/s, 5 pages entières = plusieurs minutes d'attente.
+      BYPASS_WEB_SEARCH_WEB_LOADER: "true"
+      # --- Budget de prompt (llama-server : 1 slot, prompt à ~35 tok/s) -------
+      # Mode d'outils "legacy" : en "native" (défaut 0.14), Open WebUI injecte
+      # les schémas de TOUS ses outils intégrés à chaque message (~7 500 tokens
+      # pour un "coucou", soit ~3,5 min d'attente avant le 1er token).
+      # La recherche web reste disponible via le bouton du chat (RAG classique).
+      DEFAULT_MODEL_PARAMS: '{"function_calling": "legacy"}'
+      # Tâches de fond qui occupent l'unique slot AVANT/APRÈS la réponse.
+      ENABLE_TITLE_GENERATION: "false"
+      ENABLE_TAGS_GENERATION: "false"
+      ENABLE_FOLLOW_UP_GENERATION: "false"
+      ENABLE_AUTOCOMPLETE_GENERATION: "false"
+      # L'environnement fait foi à chaque démarrage (GitOps) : sinon ces valeurs
+      # sont figées en base au 1er lancement et les modifs ci-dessus ignorées.
+      ENABLE_PERSISTENT_CONFIG: "false"
       # --- Divers -----------------------------------------------------------
       ENABLE_COMMUNITY_SHARING: "false"
       ENABLE_VERSION_UPDATE_CHECK: "false"

@@ -88,6 +88,23 @@ Enseignements :
 - Pas de forward-auth `authelia@docker` devant le routeur (double login sinon, cf. Komodo).
 - L'API `llama-server` n'est pas exposée ; Open WebUI l'appelle avec `OPENAI_API_KEY` (= `LLAMA_API_KEY`).
 
+## Budget de prompt (pourquoi certaines options d'Open WebUI sont coupées)
+
+Le prompt est traité à ~35 tok/s (experts MoE sur CPU) et llama-server n'a qu'un slot. Symptôme vécu
+le 2026-12-10 : un « COUCOU » restait sans réponse plusieurs minutes. Cause : Open WebUI 0.14 est en
+appel d'outils **natif** par défaut et injecte les schémas de tous ses outils intégrés à chaque
+message (~7 500 tokens), après une génération de titre qui occupait déjà le slot.
+
+Correctifs dans `compose.yaml` :
+
+- `DEFAULT_MODEL_PARAMS={"function_calling": "legacy"}` : pas d'outils intégrés ; la recherche web
+  passe par le bouton du chat (RAG classique) ;
+- génération de titre, tags, suggestions et autocomplétion désactivée ;
+- `BYPASS_WEB_SEARCH_WEB_LOADER=true` : seuls les extraits SearXNG sont injectés, pas les pages ;
+- `ENABLE_PERSISTENT_CONFIG=false` : l'environnement fait foi à chaque démarrage (sinon ces valeurs
+  sont figées en base au premier lancement). Contrepartie : un réglage fait dans *Admin Panel* et
+  couvert par une variable d'environnement est perdu au redémarrage.
+
 ## Secrets
 
 `secrets/vindiesel/llm.env` (SOPS/age), rendu en `.env` par le `pre_deploy` :
