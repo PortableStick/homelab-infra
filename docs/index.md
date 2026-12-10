@@ -43,7 +43,7 @@ Concrètement :
     2. **Le bootstrap initial de Komodo lui-même reste manuel.** Komodo n'existe pas encore au moment de
        son propre premier déploiement : son `.env` est rendu **à la main** (`scripts/bootstrap.sh`), une
        seule fois. Les autres stacks (`authelia`, `lldap`, `smtp-relay`, `immich-1`, `immich-2`,
-       `mangetout`, `pelican`, `seedbox`), elles, déchiffrent leur secret **automatiquement** via le `pre_deploy`
+       `mangetout`, `pelican`, `seedbox`, `llm`), elles, déchiffrent leur secret **automatiquement** via le `pre_deploy`
        de `komodo/stacks.toml` à chaque déploiement. Voir [Secrets (SOPS/age)](secrets-sops.md).
 
 ## Conventions du dépôt
@@ -75,6 +75,7 @@ Concrètement :
 - **[Exposer un service en VPN-only](exposer-service-vpn-only.md)** — pattern d'accès privé via Tailscale.
 - **[Pelican (Panel jeux)](pelican.md)** — panel de serveurs de jeu (Wings sur `mc-wings`).
 - **[Mangetout (PocketBase + IA)](mangetout.md)** — backend d'app mobile **public** (PocketBase + proxy IA).
+- **[LLM local (llama.cpp + Open WebUI)](llm.md)** — Qwen4-35B-A3B sur l'Arc A380 de `vindiesel`, recherche web SearXNG, **public** derrière OIDC Authelia.
 - **[Obsidian LiveSync (CouchDB)](obsidian-livesync.md)** — sync des coffres Obsidian (`obsidian.lucasmasse.net`, **public**).
 - **[Seedbox (rTorrent + VPN)](seedbox.md)** — rTorrent/ruTorrent derrière ProtonVPN sur l'hôte `tyron`.
 - **[Jellyfin](jellyfin.md)** — médiathèque lisant les téléchargements (`jellyfin.vindiesel.vip`).

@@ -1,0 +1,135 @@
+# LLM local (llama.cpp + Open WebUI)
+
+Chat LLM auto-hébergé sur l'hôte `vindiesel` (serveur Komodo `docker-vindiesel`), avec recherche
+web, exposé publiquement sur **`llm.vindiesel.vip`** derrière un login **OIDC Authelia (2FA)**.
+
+Source : `hosts/vindiesel/stacks/llm/`, `komodo/stacks.toml` (stack `llm`),
+`secrets/vindiesel/llm.env`, client OIDC `open-webui` dans `hosts/vps-prod/stacks/authelia/configuration.yaml`,
+routeur `llm` dans `hosts/vps-prod/stacks/traefik/dynamic/home-vindiesel.yaml`.
+
+## Vue d'ensemble
+
+| Service | Image | Rôle | Réseaux | Exposition |
+| --- | --- | --- | --- | --- |
+| `llama` | `ghcr.io/ggml-org/llama.cpp:server-vulkan` (digest épinglé) | `llama-server`, API OpenAI-compatible, GPU Arc A380 en Vulkan | `llm_internal` | aucune (clé `LLAMA_API_KEY`) |
+| `webui` | `ghcr.io/open-webui/open-webui:main` (digest épinglé, v0.14.0) | Interface de chat, recherche web | `proxy`, `llm_internal` | `llm.vindiesel.vip` (public, OIDC) |
+| `searxng` | `searxng/searxng` (digest épinglé) | Métamoteur appelé par Open WebUI (format JSON) | `llm_internal`, `llm_egress` | aucune |
+
+`llm_internal` est un réseau Docker `internal: true` : `llama` n'a aucune sortie Internet.
+`searxng` sort par `llm_egress` pour interroger les moteurs ; `webui` sort par `proxy`
+(découverte OIDC, lecture des pages trouvées).
+
+Chemin du trafic : client → Traefik VPS (`websecure`, wildcard `*.vindiesel.vip`) → tailnet →
+Traefik `vindiesel` (`web`, `100.65.11.58:80`) → `llm_webui:8080`. Même schéma que mangetout.
+
+## Modèle
+
+| Élément | Valeur |
+| --- | --- |
+| Repo HF | `orcarouter/Qwen4-35B-A3B-abliterated-GGUF` (**gated** : accès à demander + token) |
+| Fichier | `Qwen4-35B-A3B-abliterated-Mix-31G.gguf` (30 881 001 728 octets) |
+| SHA-256 | `a49b395a1b63ffc42a67db87537896c69a0bcd42b2f05a942d4bd1f81d263836` (= oid LFS HF) |
+| Emplacement hôte | `/data/llm/models` (hors Git) |
+| Architecture | `qwen4exp`, 41 couches, MoE 256 experts / 8 actifs, tête MTP (`nextn`) |
+| Contenu | experts 15,45 Gio (IQ3_S couches 0-23, IQ4_XS 24-39, Q4_K 40), table Engram `per_layer_token_embd` 10,73 Gio, reste ~2,3 Gio |
+
+Téléchargement (une fois, sur l'hôte ; token HF en lecture dans `/root/.hf_token`, mode 600) :
+
+```bash
+cd /data/llm/models
+curl -fL -C - --retry 20 -H "Authorization: Bearer $(tr -d '\n' < /root/.hf_token)" \
+  -o Qwen4-35B-A3B-abliterated-Mix-31G.gguf \
+  https://huggingface.co/orcarouter/Qwen4-35B-A3B-abliterated-GGUF/resolve/main/Qwen4-35B-A3B-abliterated-Mix-31G.gguf
+sha256sum Qwen4-35B-A3B-abliterated-Mix-31G.gguf
+```
+
+!!! warning "Token fine-grained"
+    Un token *fine-grained* doit avoir la permission *Read access to contents of all public gated
+    repos you can access*, sinon `403 … not in the authorized list` même après acceptation des
+    conditions. Un token de type *Read* classique l'a d'office.
+
+## Réglages llama-server et bench
+
+Bench du 2026-12-10, build 13151, génération (tok/s), `-fa on -lzm on -ot per_layer_token_embd=CPU`,
+12 threads. L'hôte partage son Xeon avec d'autres VM : bruit de ±0,5 tok/s.
+
+| Configuration | tok/s |
+| --- | --- |
+| CPU seul (`-ngl 0`) | 6,5 |
+| GPU + tous les experts en RAM (`-ncmoe 41`) | 5,8 |
+| `-ncmoe 33` (max statique avant OOM VRAM) | 8,2-9,1 |
+| `--moe-cache-mib 2500`, `--moe-cache-cpu-share` 0 / 0,5 / 1 | 6,2 / 6,0 / 8,0 |
+| **`--spec-type draft-mtp`, `-ncmoe 36`, `-ub 256`** (retenu) | **~12** |
+| MTP avec `--spec-draft-n-max` 2 / 4 | 11,2 / 10,1 |
+
+Enseignements :
+
+- Le goulot est le **calcul des experts sur le CPU** (Xeon E5-2680 v4, AVX2 sans AVX-512, quants IQ
+  coûteux), pas la bande passante RAM ni le PCIe. Le débit ne monte qu'avec le nombre de couches
+  d'experts portées par la A380.
+- **MTP** (tête de prédiction intégrée au modèle) : +40-50 %. Il consomme de la VRAM, d'où
+  `-ncmoe 36` au lieu de 33.
+- **`--lazy-mode on`** + `-ot per_layer_token_embd=CPU` : la table Engram est lue à la demande depuis
+  le disque, elle n'occupe pas la RAM en permanence.
+- Le cache d'experts (`--moe-cache-mib`) ne bat pas le placement statique ici : son chemin rapide
+  (lookup dans le graphe) n'existe qu'en CUDA, le chemin générique synchronise l'hôte à chaque couche.
+- VRAM : la A380 a 6 Go ; Immich ML (OpenVINO) en occupe ~1 Go. `-ncmoe 35` ou moins avec MTP =
+  `ErrorOutOfDeviceMemory`.
+
+## Authentification
+
+- Open WebUI : `ENABLE_LOGIN_FORM=false`, `ENABLE_SIGNUP=false`, `ENABLE_OAUTH_SIGNUP=true`.
+  Seul le bouton **Authelia** existe. La politique du client OIDC est `two_factor`.
+- **Le premier compte créé devient admin.** Se connecter soi-même en premier, juste après le premier
+  déploiement. Les comptes suivants arrivent en `pending` (`DEFAULT_USER_ROLE`) et doivent être
+  validés dans *Admin Panel → Users*.
+- `ENABLE_OAUTH_PERSISTENT_CONFIG=false` : la config OAuth est relue de l'environnement à chaque
+  démarrage, pas de dérive via l'UI.
+- Pas de forward-auth `authelia@docker` devant le routeur (double login sinon, cf. Komodo).
+- L'API `llama-server` n'est pas exposée ; Open WebUI l'appelle avec `OPENAI_API_KEY` (= `LLAMA_API_KEY`).
+
+## Secrets
+
+`secrets/vindiesel/llm.env` (SOPS/age), rendu en `.env` par le `pre_deploy` :
+`LLAMA_API_KEY`, `OPENAI_API_KEY`, `WEBUI_SECRET_KEY`, `OAUTH_CLIENT_SECRET`, `SEARXNG_SECRET`.
+Le hash pbkdf2 de `OAUTH_CLIENT_SECRET` est dans la config Authelia (client `open-webui`).
+
+## Prérequis hôte (`docker-vindiesel`)
+
+!!! danger "Firmware GPU Intel"
+    Sans le paquet **`firmware-intel-graphics`** (Debian trixie, dépôt `non-free-firmware`), le driver
+    `i915` ne trouve pas `dg2_guc_70.bin` / `dg2_dmc_ver2_08.bin` et déclare la A380 **wedged** au
+    boot : `/dev/dri` existe mais aucun calcul GPU ne marche (llama.cpp **et** Immich ML). Corrigé
+    le 2026-12-10 : `apt install firmware-intel-graphics`, puis reboot de la VM. Vérification :
+    `dmesg | grep -i guc` doit afficher `GUC: submission enabled`.
+
+- Pas de Resizable BAR (`Using a reduced BAR size of 256MiB`) : à activer dans le BIOS de l'hôte
+  physique et le passthrough Proxmox si possible.
+- `/data/llm/models` (modèle) et `/data/llm/open-webui` (base Open WebUI) sur le disque système.
+
+## Déploiement
+
+1. Modèle téléchargé et vérifié dans `/data/llm/models` (voir plus haut).
+2. Déployer **`authelia`** (nouveau client OIDC), puis **recréer** le conteneur : le fichier
+   `configuration.yaml` est un bind mount de fichier (cf. [Komodo](komodo.md), piège de l'inode) :
+
+    ```bash
+    cd /etc/komodo/stacks/authelia/hosts/vps-prod/stacks/authelia
+    docker compose up -d --force-recreate
+    ```
+
+3. Déployer **`traefik`** (VPS) : le répertoire `dynamic/` est relu tout seul, le redéploiement suffit.
+4. Déployer **`llm`** (resource sync puis *Deploy*). Le premier démarrage de `llama` prend une à deux
+   minutes (chargement du modèle) ; le healthcheck laisse 5 min.
+5. Ouvrir `https://llm.vindiesel.vip`, se connecter via Authelia → compte admin.
+
+## Vérifications
+
+```bash
+# GPU et modèle chargés
+docker logs llm_llama 2>&1 | grep -E "Vulkan0|MTP|server is listening"
+# API protégée : 401 sans clé
+docker exec llm_webui curl -s -o /dev/null -w "%{http_code}\n" http://llama:8080/v1/models
+# SearXNG répond en JSON
+docker exec llm_webui curl -s "http://searxng:8080/search?q=test&format=json" | head -c 200
+```

@@ -78,6 +78,22 @@ identity_providers:
         access_token_signed_response_alg: 'none'
         userinfo_signed_response_alg: 'none'
         token_endpoint_auth_method: 'client_secret_basic'
+      - client_id: 'open-webui'
+        client_name: 'LLM (Open WebUI)'
+        ## hash pbkdf2 du client secret (le secret en clair est dans secrets/vindiesel/llm.env / OAUTH_CLIENT_SECRET)
+        client_secret: '$pbkdf2-sha512$310000$WpRj0eHfX55/xtI3.AEUsg$P93/gJnBhy/IEKatMKOjlBkBOa9aUFb8Ku4xFriK8cm..nhOJ6FwgCH88MW7rvP2DTdxp.x33VrOtpsz9VDLDg'
+        public: false
+        require_pkce: true
+        pkce_challenge_method: 'S256'
+        authorization_policy: 'two_factor'
+        redirect_uris:
+          - 'https://llm.vindiesel.vip/oauth/oidc/callback'
+        scopes: ['openid', 'profile', 'email']
+        response_types: ['code']
+        grant_types: ['authorization_code']
+        access_token_signed_response_alg: 'none'
+        userinfo_signed_response_alg: 'none'
+        token_endpoint_auth_method: 'client_secret_basic'
 
 access_control:
   default_policy: 'deny'

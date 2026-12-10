@@ -226,6 +226,20 @@ pre_deploy.path = "hosts/vindiesel/stacks/mangetout"
 pre_deploy.command = "sops -d ../../../../secrets/vindiesel/mangetout.env > .env"
 
 [[stack]]
+name = "llm"
+description = "LLM local Qwen4-35B-A3B (llama.cpp Vulkan sur A380) + Open WebUI + SearXNG"
+deploy = true
+after = ["traefik-vindiesel"]
+tags = ["app", "vindiesel"]
+[stack.config]
+server = "docker-vindiesel"
+git_provider = "github.com"
+repo = "PortableStick/homelab-infra"
+file_paths = ["hosts/vindiesel/stacks/llm/compose.yaml"]
+pre_deploy.path = "hosts/vindiesel/stacks/llm"
+pre_deploy.command = "sops -d ../../../../secrets/vindiesel/llm.env > .env"
+
+[[stack]]
 name = "trame"
 description = "Trame (PocketBase + maquette) - agenda hebdomadaire TDAH"
 deploy = true

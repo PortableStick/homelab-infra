@@ -42,6 +42,15 @@ http:
       service: home-vindiesel
       tls: {}
 
+    # LLM (Open WebUI) : PUBLIC, login OIDC Authelia 2FA porté par Open WebUI
+    # lui-même — pas de forward-auth (double login sinon, comme Komodo).
+    llm:
+      rule: "Host(`llm.vindiesel.vip`)"
+      entryPoints:
+        - websecure
+      service: home-vindiesel
+      tls: {}
+
     # Fast & Curious : addon PUBLIC (lecteurs hors tailnet). Le Traefik de vindiesel
     # ne laisse passer que les routes de l'addon sur ce nom.
     fnc:

@@ -1,0 +1,169 @@
+name: llm
+
+# LLM local : Qwen4-35B-A3B (abliterated, GGUF) sur l'Arc A380 de vindiesel.
+# - llama   : llama-server (Vulkan), API OpenAI-compatible, INTERNE uniquement.
+# - webui   : Open WebUI, seul service exposé (llm.vindiesel.vip, TLS au VPS),
+#             login exclusivement par OIDC Authelia (2FA). Voir docs/llm.md.
+# - searxng : métamoteur pour la recherche web d'Open WebUI, INTERNE uniquement.
+#
+# Le modèle n'est pas dans Git : /data/llm/models (téléchargement manuel, cf. doc).
+
+services:
+  llama:
+    container_name: llm_llama
+    image: ghcr.io/ggml-org/llama.cpp:server-vulkan@sha256:46577a1d625e50aeedfc3793538624e8af71518969a1b3f593a71d18a74e15bf
+    networks:
+      - internal
+    devices:
+      - /dev/dri:/dev/dri
+    group_add:
+      - "992"   # render (GID hôte, comme Immich)
+      - "44"    # video
+    volumes:
+      - /data/llm/models:/models:ro
+    env_file:
+      - .env    # LLAMA_API_KEY, lu nativement par llama-server
+    # Réglages issus du bench du 2026-12-10 (docs/llm.md) :
+    # - experts MoE des couches 0-35 en RAM, 36-40 sur la A380 (-ncmoe 36) ;
+    # - table Engram (per_layer_token_embd, 10,7 Gio) lue à la demande (-lzm on) ;
+    # - décodage spéculatif MTP (tête nextn du modèle) : ~12 tok/s contre ~8 sans.
+    # -ncmoe 35 ou moins = OOM Vulkan tant qu'Immich ML occupe ~1 Go de VRAM.
+    command:
+      - "--model"
+      - "/models/Qwen4-35B-A3B-abliterated-Mix-31G.gguf"
+      - "--alias"
+      - "qwen4-35b-a3b"
+      - "--host"
+      - "0.0.0.0"
+      - "--port"
+      - "8080"
+      - "-ngl"
+      - "99"
+      - "-ncmoe"
+      - "36"
+      - "-ot"
+      - "per_layer_token_embd=CPU"
+      - "-lzm"
+      - "on"
+      - "-fa"
+      - "on"
+      - "-ub"
+      - "256"
+      - "-t"
+      - "12"
+      - "-c"
+      - "32768"
+      - "-np"
+      - "1"
+      - "--spec-type"
+      - "draft-mtp"
+      - "--jinja"
+      - "--no-webui"
+      - "--metrics"
+    restart: unless-stopped
+    healthcheck:
+      test: ["CMD", "curl", "-fsS", "http://127.0.0.1:8080/health"]
+      start_period: 300s
+      interval: 30s
+      retries: 5
+    logging:
+      driver: json-file
+      options:
+        max-size: "10m"
+        max-file: "3"
+
+  searxng:
+    container_name: llm_searxng
+    image: searxng/searxng@sha256:649ac027b32c7175cd21f7dfb52d2aac208a4366d8fdb5df9861320b8c377581
+    networks:
+      - internal
+      - egress   # sortie Internet pour interroger les moteurs
+    env_file:
+      - .env    # SEARXNG_SECRET
+    volumes:
+      # Montage du RÉPERTOIRE (pas du fichier) : un `git pull` remplace le
+      # fichier (nouvel inode), un montage de fichier resterait sur l'ancien.
+      - ./searxng:/etc/searxng:ro
+    cap_drop:
+      - ALL
+    cap_add:
+      - CHOWN
+      - SETGID
+      - SETUID
+    restart: unless-stopped
+    logging:
+      driver: json-file
+      options:
+        max-size: "10m"
+        max-file: "3"
+
+  webui:
+    container_name: llm_webui
+    image: ghcr.io/open-webui/open-webui:main@sha256:e395a16445712837b23b3ac3a23b9c02040a06b0db9fb6a5b95e68893ee5ee6c
+    networks:
+      - proxy
+      - internal
+    env_file:
+      - .env    # WEBUI_SECRET_KEY, OAUTH_CLIENT_SECRET, OPENAI_API_KEY
+    environment:
+      WEBUI_URL: "https://llm.vindiesel.vip"
+      WEBUI_NAME: "LLM vindiesel"
+      # --- Modèle : llama-server en API OpenAI, rien d'autre -----------------
+      ENABLE_OLLAMA_API: "false"
+      OPENAI_API_BASE_URL: "http://llama:8080/v1"
+      # --- Auth : OIDC Authelia uniquement ----------------------------------
+      # Pas de formulaire ni d'inscription locale. Le 1er compte créé via OIDC
+      # devient admin ; les suivants arrivent en "pending" (validation admin).
+      ENABLE_LOGIN_FORM: "false"
+      ENABLE_SIGNUP: "false"
+      ENABLE_OAUTH_SIGNUP: "true"
+      DEFAULT_USER_ROLE: "pending"
+      OAUTH_CLIENT_ID: "open-webui"
+      OPENID_PROVIDER_URL: "https://auth.vindiesel.vip/.well-known/openid-configuration"
+      OPENID_REDIRECT_URI: "https://llm.vindiesel.vip/oauth/oidc/callback"
+      OAUTH_PROVIDER_NAME: "Authelia"
+      OAUTH_SCOPES: "openid email profile"
+      OAUTH_CODE_CHALLENGE_METHOD: "S256"
+      # La config OAuth vient TOUJOURS de l'environnement (pas de dérive via l'UI).
+      ENABLE_OAUTH_PERSISTENT_CONFIG: "false"
+      # --- Recherche web via SearXNG interne --------------------------------
+      ENABLE_WEB_SEARCH: "true"
+      WEB_SEARCH_ENGINE: "searxng"
+      SEARXNG_QUERY_URL: "http://searxng:8080/search?q=<query>"
+      WEB_SEARCH_RESULT_COUNT: "5"
+      # Résultats injectés tels quels, sans modèle d'embedding (CPU déjà saturé).
+      BYPASS_WEB_SEARCH_EMBEDDING_AND_RETRIEVAL: "true"
+      # --- Divers -----------------------------------------------------------
+      ENABLE_COMMUNITY_SHARING: "false"
+      ENABLE_VERSION_UPDATE_CHECK: "false"
+      ENABLE_API_KEYS: "false"
+      TZ: "Europe/Paris"
+    volumes:
+      - /data/llm/open-webui:/app/backend/data
+    labels:
+      - "traefik.enable=true"
+      - "traefik.docker.network=proxy"
+      # TLS terminé au VPS (routeur `llm` dans traefik/dynamic/home-vindiesel.yaml).
+      - "traefik.http.routers.llm.rule=Host(`llm.vindiesel.vip`)"
+      - "traefik.http.routers.llm.entrypoints=web"
+      - "traefik.http.services.llm.loadbalancer.server.port=8080"
+    depends_on:
+      - llama
+      - searxng
+    restart: unless-stopped
+    logging:
+      driver: json-file
+      options:
+        max-size: "10m"
+        max-file: "3"
+
+networks:
+  proxy:
+    name: proxy
+    external: true
+  # Sans sortie Internet : llama n'a besoin de joindre personne.
+  internal:
+    name: llm_internal
+    internal: true
+  egress:
+    name: llm_egress

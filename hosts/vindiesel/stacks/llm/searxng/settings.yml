@@ -1,0 +1,22 @@
+# SearXNG interne de la stack llm : seul client = Open WebUI (réseau llm_internal).
+# Le secret vient de SEARXNG_SECRET (.env SOPS), pas de ce fichier.
+use_default_settings: true
+
+general:
+  instance_name: "llm-search"
+  # Requis par les moteurs wikipedia/wikidata (politique User-Agent Wikimedia).
+  # Sans valeur, ces deux moteurs sont désactivés au démarrage (erreur bénigne).
+  # contact_url: "https://..."
+
+server:
+  # Instance privée, non exposée : pas de limiteur (il exige Valkey/Redis).
+  limiter: false
+  image_proxy: false
+  public_instance: false
+
+search:
+  safe_search: 0
+  # json : format utilisé par Open WebUI.
+  formats:
+    - html
+    - json
