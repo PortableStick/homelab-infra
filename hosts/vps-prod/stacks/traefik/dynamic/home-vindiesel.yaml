@@ -51,6 +51,16 @@ http:
       service: home-vindiesel
       tls: {}
 
+    # API llama-server (agents) : tailnet seulement + clé API côté llama.
+    llm-api:
+      rule: "Host(`llm-api.int.vindiesel.vip`)"
+      entryPoints:
+        - websecure
+      service: home-vindiesel
+      middlewares:
+        - int-vpn
+      tls: {}
+
     # Fast & Curious : addon PUBLIC (lecteurs hors tailnet). Le Traefik de vindiesel
     # ne laisse passer que les routes de l'addon sur ce nom.
     fnc:

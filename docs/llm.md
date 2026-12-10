@@ -11,7 +11,7 @@ routeur `llm` dans `hosts/vps-prod/stacks/traefik/dynamic/home-vindiesel.yaml`.
 
 | Service | Image | Rôle | Réseaux | Exposition |
 | --- | --- | --- | --- | --- |
-| `llama` | `ghcr.io/ggml-org/llama.cpp:server-vulkan` (digest épinglé) | `llama-server`, API OpenAI-compatible, GPU Arc A380 en Vulkan | `llm_internal` | aucune (clé `LLAMA_API_KEY`) |
+| `llama` | `ghcr.io/ggml-org/llama.cpp:server-vulkan` (digest épinglé) | `llama-server`, API OpenAI-compatible, GPU Arc A380 en Vulkan | `llm_internal`, `proxy` | `llm-api.int.vindiesel.vip` (**VPN-only** + clé `LLAMA_API_KEY`) |
 | `webui` | `ghcr.io/open-webui/open-webui:main` (digest épinglé, v0.14.0) | Interface de chat, recherche web | `proxy`, `llm_internal` | `llm.vindiesel.vip` (public, OIDC) |
 | `searxng` | `searxng/searxng` (digest épinglé) | Métamoteur appelé par Open WebUI (format JSON) | `llm_internal`, `llm_egress` | aucune |
 
@@ -89,6 +89,29 @@ Enseignements :
 - VRAM : la A380 a 6 Go ; Immich ML (OpenVINO) en occupe ~1 Go. Avec UD-Q4_K_M + MTP + `-ub 512`,
   `-ncmoe 36` = `ErrorOutOfDeviceMemory`.
 
+## API pour agents (`llm-api.int.vindiesel.vip`)
+
+API OpenAI-compatible de `llama-server`, joignable **uniquement depuis le tailnet** (DNS wildcard
+`*.int` vers l'IP Tailscale du VPS + middleware `int-vpn`) et protégée par la clé `LLAMA_API_KEY`
+(`secrets/vindiesel/llm.env`).
+
+| Paramètre client | Valeur |
+| --- | --- |
+| Base URL | `https://llm-api.int.vindiesel.vip/v1` |
+| Clé | `LLAMA_API_KEY` (en-tête `Authorization: Bearer …`) |
+| Modèle | `qwen4-35b-a3b` |
+| Contexte | 65 536 tokens (cache KV q8_0) |
+| Outils | format OpenAI `tools` / `tool_calls` (`--jinja`) |
+| Thinking | coupé par défaut (`--reasoning off`) ; à réactiver par requête : `"chat_template_kwargs": {"enable_thinking": true}` |
+
+Mesure du 2026-12-10 (26 outils, prompt système ~10k tokens, thinking off) : 1er tour à froid
+**198 s** (prompt à ~51 tok/s), appel d'outil correct ; 2e tour grâce au cache de préfixe **7,4 s**.
+`--cache-ram` (8 Gio par défaut) garde les préfixes en RAM, même si un chat s'intercale.
+
+Adapté aux agents légers à prompt système stable (automatisations, bots, recherche). Inadapté aux
+agents de code sur un vrai dépôt : chaque tranche de 5 000 tokens nouveaux (fichier lu, sortie de
+commande) coûte ~1 min 30. Un seul slot (`-np 1`) : une requête à la fois, chat compris.
+
 ## Authentification
 
 - Open WebUI : `ENABLE_LOGIN_FORM=false`, `ENABLE_SIGNUP=false`, `ENABLE_OAUTH_SIGNUP=true`.
@@ -99,7 +122,7 @@ Enseignements :
 - `ENABLE_OAUTH_PERSISTENT_CONFIG=false` : la config OAuth est relue de l'environnement à chaque
   démarrage, pas de dérive via l'UI.
 - Pas de forward-auth `authelia@docker` devant le routeur (double login sinon, cf. Komodo).
-- L'API `llama-server` n'est pas exposée ; Open WebUI l'appelle avec `OPENAI_API_KEY` (= `LLAMA_API_KEY`).
+- L'API `llama-server` n'est exposée qu'en VPN (voir ci-dessus) ; Open WebUI l'appelle en interne avec `OPENAI_API_KEY` (= `LLAMA_API_KEY`).
 
 ## Budget de prompt (pourquoi certaines options d'Open WebUI sont coupées)
 

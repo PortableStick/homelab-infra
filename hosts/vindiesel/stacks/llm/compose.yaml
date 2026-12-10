@@ -14,6 +14,17 @@ services:
     image: ghcr.io/ggml-org/llama.cpp:server-vulkan@sha256:46577a1d625e50aeedfc3793538624e8af71518969a1b3f593a71d18a74e15bf
     networks:
       - internal
+      # API pour agents : llm-api.int.vindiesel.vip, VPN-only (ipAllowList au
+      # VPS) + clé LLAMA_API_KEY. Seul réseau avec sortie, llama-server n'en
+      # fait pas usage.
+      - proxy
+    labels:
+      - "traefik.enable=true"
+      - "traefik.docker.network=proxy"
+      # TLS et filtrage tailnet au VPS (routeur `llm-api`, middleware int-vpn).
+      - "traefik.http.routers.llm-api.rule=Host(`llm-api.int.vindiesel.vip`)"
+      - "traefik.http.routers.llm-api.entrypoints=web"
+      - "traefik.http.services.llm-api.loadbalancer.server.port=8080"
     devices:
       - /dev/dri:/dev/dri
     group_add:
@@ -55,8 +66,14 @@ services:
       - "512"
       - "-t"
       - "12"
+      # 64k de contexte (usage agentique) : tient en VRAM avec le cache KV en
+      # q8_0 (5,95 Gio mesurés) ; en f16 = échec d'allocation.
       - "-c"
-      - "32768"
+      - "65536"
+      - "-ctk"
+      - "q8_0"
+      - "-ctv"
+      - "q8_0"
       - "-np"
       - "1"
       - "--spec-type"
