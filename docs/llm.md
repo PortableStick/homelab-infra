@@ -26,27 +26,25 @@ Traefik `vindiesel` (`web`, `100.65.11.58:80`) → `llm_webui:8080`. Même sché
 
 | Élément | Valeur |
 | --- | --- |
-| Repo HF | `orcarouter/Qwen4-35B-A3B-abliterated-GGUF` (**gated** : accès à demander + token) |
-| Fichier | `Qwen4-35B-A3B-abliterated-Mix-31G.gguf` (30 881 001 728 octets) |
-| SHA-256 | `a49b395a1b63ffc42a67db87537896c69a0bcd42b2f05a942d4bd1f81d263836` (= oid LFS HF) |
-| Emplacement hôte | `/data/llm/models` (hors Git) |
+| Repo HF | `SC117/Qwen4-35B-A3B-abliterated-UD-GGUF` (public), variante **UD-Q4_K_M**, révision `8e83888d9935112e126c806a859fa32c17a6cba7` |
+| Fichiers | `Qwen4-35B-A3B-abliterated-UD-Q4_K_M-00001-of-00002.gguf` (23 664 328 800 octets, modèle) et `…-00002-of-00002.gguf` (11 520 258 240 octets, table Engram) |
+| SHA-256 | vérifiés contre les oid LFS HF au téléchargement (voir commande) |
+| Emplacement hôte | `/data/llm/models/q4/` (hors Git) ; le shard 2 est chargé automatiquement d'après le nom du shard 1 |
 | Architecture | `qwen4exp`, 41 couches, MoE 256 experts / 8 actifs, tête MTP (`nextn`) |
-| Contenu | experts 15,45 Gio (IQ3_S couches 0-23, IQ4_XS 24-39, Q4_K 40), table Engram `per_layer_token_embd` 10,73 Gio, reste ~2,3 Gio |
 
-Téléchargement (une fois, sur l'hôte ; token HF en lecture dans `/root/.hf_token`, mode 600) :
+Téléchargement (une fois, sur l'hôte) :
 
 ```bash
-cd /data/llm/models
-curl -fL -C - --retry 20 -H "Authorization: Bearer $(tr -d '\n' < /root/.hf_token)" \
-  -o Qwen4-35B-A3B-abliterated-Mix-31G.gguf \
-  https://huggingface.co/orcarouter/Qwen4-35B-A3B-abliterated-GGUF/resolve/main/Qwen4-35B-A3B-abliterated-Mix-31G.gguf
-sha256sum Qwen4-35B-A3B-abliterated-Mix-31G.gguf
+mkdir -p /data/llm/models/q4 && cd /data/llm/models/q4
+B=https://huggingface.co/SC117/Qwen4-35B-A3B-abliterated-UD-GGUF/resolve/8e83888d9935112e126c806a859fa32c17a6cba7/UD-Q4_K_M
+for f in Qwen4-35B-A3B-abliterated-UD-Q4_K_M-0000{1,2}-of-00002.gguf; do curl -fL -C - --retry 20 -o $f $B/$f; done
+sha256sum Qwen4-35B-A3B-abliterated-UD-Q4_K_M-*.gguf   # comparer aux oid LFS de la page HF
 ```
 
-!!! warning "Token fine-grained"
-    Un token *fine-grained* doit avoir la permission *Read access to contents of all public gated
-    repos you can access*, sinon `403 … not in the authorized list` même après acceptation des
-    conditions. Un token de type *Read* classique l'a d'office.
+!!! note "Historique du choix (2026-12-10)"
+    Premier modèle : `orcarouter/…-abliterated-GGUF` Mix-31G (gated, experts IQ3_S/IQ4_XS). Testés puis
+    écartés : GSQ-RCO abliterated IQ2_S / IQ3_XXS (i-quants, lents à décoder sur CPU), Q4_0
+    `Quat3rnion`. Ternaires (TernaryNet, Bonsai) : noyaux CUDA/Metal seulement. Détail dans le bench.
 
 ## Réglages llama-server et bench
 
@@ -59,8 +57,23 @@ Bench du 2026-12-10, build 13151, génération (tok/s), `-fa on -lzm on -ot per_
 | GPU + tous les experts en RAM (`-ncmoe 41`) | 5,8 |
 | `-ncmoe 33` (max statique avant OOM VRAM) | 8,2-9,1 |
 | `--moe-cache-mib 2500`, `--moe-cache-cpu-share` 0 / 0,5 / 1 | 6,2 / 6,0 / 8,0 |
-| **`--spec-type draft-mtp`, `-ncmoe 36`, `-ub 256`** (retenu) | **~12** |
+| MTP, `-ncmoe 36`, `-ub 256` (Mix-31G) | ~12 (prompt court) |
 | MTP avec `--spec-draft-n-max` 2 / 4 | 11,2 / 10,1 |
+
+
+Comparaison des quants abliterated (MTP, `-ub 512`, prompt 920 tokens à froid, génération 160 tokens) :
+
+| Quant | `-ncmoe` | Prompt (tok/s) | Génération (tok/s) | VRAM |
+| --- | --- | --- | --- | --- |
+| Mix-31G orcarouter (IQ3_S/IQ4_XS/Q4_K) | 36 | ~54-81 | 10-11 | ~5,7 Gio |
+| GSQ-RCO IQ3_XXS | 36 | ~85 (2e passe) | 7,7 | 5,0 Gio |
+| GSQ-RCO IQ2_S | 34 | ~87 (2e passe) | 9,0 | 5,3 Gio |
+| Q4_0 (Quat3rnion) | 36 | 64 | 10,0 | 5,1 Gio |
+| **UD-Q4_K_M (SC117), retenu** | **38** | 55 | **11,4** | 5,76 Gio |
+
+Les i-quants (IQ1/IQ2/IQ3) passent par des grilles de 256 à 2048 motifs : peu d'octets, mais coûteux
+à décoder en AVX2. Comme ~90 % des experts tournent sur le CPU, un fichier plus petit en i-quants est
+**plus lent** qu'un Q4_K plus gros. `-ub 512` au lieu de 256 : prompt ~+50 %.
 
 Enseignements :
 
@@ -73,8 +86,8 @@ Enseignements :
   le disque, elle n'occupe pas la RAM en permanence.
 - Le cache d'experts (`--moe-cache-mib`) ne bat pas le placement statique ici : son chemin rapide
   (lookup dans le graphe) n'existe qu'en CUDA, le chemin générique synchronise l'hôte à chaque couche.
-- VRAM : la A380 a 6 Go ; Immich ML (OpenVINO) en occupe ~1 Go. `-ncmoe 35` ou moins avec MTP =
-  `ErrorOutOfDeviceMemory`.
+- VRAM : la A380 a 6 Go ; Immich ML (OpenVINO) en occupe ~1 Go. Avec UD-Q4_K_M + MTP + `-ub 512`,
+  `-ncmoe 36` = `ErrorOutOfDeviceMemory`.
 
 ## Authentification
 

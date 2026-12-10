@@ -23,14 +23,18 @@ services:
       - /data/llm/models:/models:ro
     env_file:
       - .env    # LLAMA_API_KEY, lu nativement par llama-server
-    # Réglages issus du bench du 2026-12-10 (docs/llm.md) :
-    # - experts MoE des couches 0-35 en RAM, 36-40 sur la A380 (-ncmoe 36) ;
-    # - table Engram (per_layer_token_embd, 10,7 Gio) lue à la demande (-lzm on) ;
-    # - décodage spéculatif MTP (tête nextn du modèle) : ~12 tok/s contre ~8 sans.
-    # -ncmoe 35 ou moins = OOM Vulkan tant qu'Immich ML occupe ~1 Go de VRAM.
+    # Modèle : SC117/Qwen4-35B-A3B-abliterated-UD-GGUF, UD-Q4_K_M (2 shards,
+    # le 2e = table Engram, chargé automatiquement d'après le nom du 1er).
+    # Réglages issus des benchs du 2026-12-10 (docs/llm.md) :
+    # - experts MoE des couches 0-37 en RAM, 38-40 sur la A380 (-ncmoe 38) ;
+    #   les quants Q4_K sont bien plus rapides à décoder en AVX2 que les i-quants ;
+    # - table Engram (per_layer_token_embd) lue à la demande (-lzm on) ;
+    # - -ub 512 : prompt ~50 % plus rapide qu'en 256 ;
+    # - décodage spéculatif MTP (tête nextn du modèle) : ~11 tok/s.
+    # -ncmoe 36 = OOM Vulkan tant qu'Immich ML occupe ~1 Go de VRAM.
     command:
       - "--model"
-      - "/models/Qwen4-35B-A3B-abliterated-Mix-31G.gguf"
+      - "/models/q4/Qwen4-35B-A3B-abliterated-UD-Q4_K_M-00001-of-00002.gguf"
       - "--alias"
       - "qwen4-35b-a3b"
       - "--host"
@@ -40,7 +44,7 @@ services:
       - "-ngl"
       - "99"
       - "-ncmoe"
-      - "36"
+      - "38"
       - "-ot"
       - "per_layer_token_embd=CPU"
       - "-lzm"
@@ -48,7 +52,7 @@ services:
       - "-fa"
       - "on"
       - "-ub"
-      - "256"
+      - "512"
       - "-t"
       - "12"
       - "-c"
