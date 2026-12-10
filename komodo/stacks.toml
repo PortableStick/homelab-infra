@@ -270,6 +270,24 @@ pre_deploy.path = "hosts/vps-prod/stacks/obsidian-livesync"
 pre_deploy.command = "sops -d ../../../../secrets/vps/obsidian-livesync.env > .env"
 
 [[stack]]
+name = "radicale"
+description = "Radicale (CalDAV de quanban) - public durci"
+deploy = true
+after = ["traefik"]
+tags = ["app"]
+[stack.config]
+server = "Local"
+git_provider = "github.com"
+repo = "PortableStick/homelab-infra"
+file_paths = ["hosts/vps-prod/stacks/radicale/compose.yaml"]
+# Image construite depuis le Dockerfile (officielle + cheroot) : pas de pull de l'image finale
+run_build = true
+auto_pull = false
+pre_deploy.path = "hosts/vps-prod/stacks/radicale"
+# Fichier des comptes : lignes RADICALE_USER_* du secret (user:hash bcrypt), lisible du seul uid 1000
+pre_deploy.command = "sops -d ../../../../secrets/vps/radicale.env > .env && grep '^RADICALE_USER_' .env | cut -d= -f2- | tr -d \"'\\\"\" > users && rm -f .env && chown 1000:1000 users && chmod 600 users"
+
+[[stack]]
 name = "pelican"
 description = "Pelican Panel (jeux) - VPN-only"
 deploy = true

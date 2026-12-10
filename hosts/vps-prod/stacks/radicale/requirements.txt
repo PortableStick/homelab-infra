@@ -1,0 +1,5 @@
+# Serveur HTTP de production pour Radicale (absent de l'image officielle). Versions et empreintes
+# épinglées : pip refuse tout paquet dont le SHA-256 diffère (--require-hashes).
+cheroot==11.1.2 --hash=sha256:0f6c0ba05c00fbc869fb46b1de4ec2384e1d85418ae963d3bc10ae83b688dbfa
+jaraco.functools==4.6.0 --hash=sha256:99e3dc0060c5cbe8fcd1cdb36258e2a65ca40f1566b2033b12abb1bb44dd3c30
+more-itertools==11.2.1 --hash=sha256:35a7377edd1dd6608dcb2cdf534ded55ea32d49448875ad042cd3f879fb1ded0

@@ -9,6 +9,8 @@ age/
 **/compose.env
 stacks/**/.env
 hosts/**/.env
+# Fichier des comptes Radicale, rendu par pre_deploy depuis secrets/vps/radicale.env
+hosts/vps-prod/stacks/radicale/users
 !**/*.example
 # Build MkDocs local (déployé sur gh-pages par la CI)
 site/
