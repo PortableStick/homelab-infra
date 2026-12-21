@@ -48,7 +48,7 @@ services:
       - "traefik.http.routers.trame.entrypoints=websecure"
       - "traefik.http.routers.trame.tls=true"
       - "traefik.http.routers.trame.priority=10"
-      - "traefik.http.routers.trame.middlewares=authelia@docker,trame-sec@docker"
+      - "traefik.http.routers.trame.middlewares=authelia@docker"
       - "traefik.http.services.trame.loadbalancer.server.port=8090"
 
       # --- Console d'administration PocketBase ---
@@ -58,16 +58,10 @@ services:
       - "traefik.http.routers.trame-admin.entrypoints=websecure"
       - "traefik.http.routers.trame-admin.tls=true"
       - "traefik.http.routers.trame-admin.priority=100"
-      - "traefik.http.routers.trame-admin.middlewares=authelia@docker,trame-sec@docker"
+      - "traefik.http.routers.trame-admin.middlewares=authelia@docker"
       - "traefik.http.routers.trame-admin.service=trame"
 
-      # --- En-têtes de sécurité ---
-      - "traefik.http.middlewares.trame-sec.headers.stsSeconds=31536000"
-      - "traefik.http.middlewares.trame-sec.headers.stsIncludeSubdomains=true"
-      - "traefik.http.middlewares.trame-sec.headers.contentTypeNosniff=true"
-      - "traefik.http.middlewares.trame-sec.headers.browserXssFilter=true"
-      - "traefik.http.middlewares.trame-sec.headers.frameDeny=true"
-      - "traefik.http.middlewares.trame-sec.headers.referrerPolicy=strict-origin-when-cross-origin"
+      # En-têtes de sécurité : secure-headers@file, posé sur tout l'entrypoint websecure.
     healthcheck:
       test: wget -qO- http://127.0.0.1:8090/api/health || exit 1
       interval: 30s

@@ -53,7 +53,6 @@ services:
     environment:
       MACHINE_LEARNING_DEVICE: GPU
     volumes:
-      - /dev/bus/usb:/dev/bus/usb
       - type: tmpfs
         target: /cache
         tmpfs:
