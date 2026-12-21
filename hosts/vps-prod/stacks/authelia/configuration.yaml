@@ -101,10 +101,7 @@ access_control:
     ## Le portail lui-même doit rester librement accessible.
     - domain: 'auth.vindiesel.vip'
       policy: 'bypass'
-    ## Accès admin Komodo (zone VPN-only int) : 2FA obligatoire.
-    - domain: 'komodo.int.vindiesel.vip'
-      policy: 'two_factor'
-    ## Futurs services *.int.vindiesel.vip protégés par le middleware forward-auth.
+    ## Services *.int.vindiesel.vip (Komodo compris) protégés par le middleware forward-auth.
     - domain: '*.int.vindiesel.vip'
       policy: 'two_factor'
     ## Trame (agenda) : TOUT le domaine derrière le portail, tant que ce n'est
@@ -144,11 +141,11 @@ session:
       remember_me: '1 month'
 
 
-## Anti-bruteforce.
+## Anti-bruteforce : 3 échecs en 10 min = 1 h de blocage (5 min laissait ~860 essais/jour).
 regulation:
   max_retries: 3
-  find_time: '2 minutes'
-  ban_time: '5 minutes'
+  find_time: '10 minutes'
+  ban_time: '1 hour'
 
 
 ## Stockage local SQLite.

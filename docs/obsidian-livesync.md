@@ -123,6 +123,20 @@ vert (les réglages sont déjà appliqués par `local.ini`). Pour rattacher les 
 la **Setup URI** chiffrée générée par le premier appareil (*Copy setup URI*) plutôt que de tout
 ressaisir.
 
+!!! warning "Administration CouchDB fermée côté Internet"
+    `/_utils` (Fauxton), `/_config` et `/_node` passent par le routeur `obsidian-admin`, filtré par
+    `int-vpn@file`. Comme `obsidian.lucasmasse.net` résout vers l'IP **publique** du VPS, ces chemins
+    sont refusés (403) même depuis un appareil du tailnet, et le bouton « Check database
+    configuration » échoue. C'est voulu : les réglages sont déjà portés par `local.ini`. Pour
+    vérifier quand même, depuis le VPS :
+
+    ```bash
+    docker exec obsidian-couchdb sh -c 'curl -s -u "$COUCHDB_USER:$COUCHDB_PASSWORD" http://127.0.0.1:5984/_node/_local/_config/chttpd'
+    ```
+
+    Le reste de l'API (réplication) est limité à 20 req/s par IP (rafales de 100) et 30 requêtes
+    simultanées.
+
 ## Dépannage
 
 | Symptôme | Cause probable | Correctif |
