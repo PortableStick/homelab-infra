@@ -24,8 +24,7 @@ services:
       - "traefik.http.routers.lldap.rule=Host(`ldap.int.vindiesel.vip`)"
       - "traefik.http.routers.lldap.entrypoints=websecure"
       - "traefik.http.routers.lldap.tls=true"
-      - "traefik.http.routers.lldap.middlewares=lldap-vpn"
-      - "traefik.http.middlewares.lldap-vpn.ipallowlist.sourcerange=100.64.0.0/10"
+      - "traefik.http.routers.lldap.middlewares=int-vpn@file"
       - "traefik.http.services.lldap.loadbalancer.server.port=17170"
 
 networks:

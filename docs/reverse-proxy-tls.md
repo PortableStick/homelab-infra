@@ -57,31 +57,26 @@ défaut le resolver de certificats **`letsencrypt`**.
 `*.int.vindiesel.vip` (zone interne VPN-only). Les wildcards **imposent** le challenge DNS (impossible
 en HTTP-01).
 
-### Où la génération est déclenchée : le routeur générateur
+### Où la génération est déclenchée : l'entrypoint `websecure`
 
-La génération n'est **pas** portée par les services applicatifs, mais par un **routeur générateur
-dédié** dans la stack `whoami` (`hosts/vps-prod/stacks/whoami/compose.yaml`) :
+La génération est portée par l'**entrypoint** `websecure` dans `traefik/compose.yaml` :
 
 ```yaml
-- "traefik.http.routers.wildcard-generator.rule=Host(`cert.vindiesel.vip`)"
-- "traefik.http.routers.wildcard-generator.service=noop@internal"   # ne sert rien : juste le déclencheur
-- "traefik.http.routers.wildcard-generator.tls=true"
-- "traefik.http.routers.wildcard-generator.tls.certresolver=letsencrypt"
-- "traefik.http.routers.wildcard-generator.tls.domains[0].main=vindiesel.vip"
-- "traefik.http.routers.wildcard-generator.tls.domains[0].sans=*.vindiesel.vip"
-- "traefik.http.routers.wildcard-generator.tls.domains[1].main=lucasmasse.net"
-- "traefik.http.routers.wildcard-generator.tls.domains[1].sans=*.lucasmasse.net"
-- "traefik.http.routers.wildcard-generator.tls.domains[2].main=int.vindiesel.vip"
-- "traefik.http.routers.wildcard-generator.tls.domains[2].sans=*.int.vindiesel.vip"
+- "--entrypoints.websecure.http.tls.certresolver=letsencrypt"
+- "--entrypoints.websecure.http.tls.domains[0].main=vindiesel.vip"
+- "--entrypoints.websecure.http.tls.domains[0].sans=*.vindiesel.vip"
+- "--entrypoints.websecure.http.tls.domains[1].main=lucasmasse.net"
+- "--entrypoints.websecure.http.tls.domains[1].sans=*.lucasmasse.net"
+- "--entrypoints.websecure.http.tls.domains[2].main=int.vindiesel.vip"
+- "--entrypoints.websecure.http.tls.domains[2].sans=*.int.vindiesel.vip"
 ```
 
-C'est le **seul** routeur qui porte `certresolver` **et** `tls.domains`. Son `service=noop@internal`
-ne route vers rien (un accès à `cert.vindiesel.vip` renvoie un 404 — normal, personne n'y va) : son
-unique rôle est de faire émettre les trois wildcards. `traefik/compose.yaml` déclare aussi ces
-domaines au niveau de l'entrypoint `websecure` ; c'est redondant avec le générateur (d'où le
-warning bénin *« Domain … is duplicated »* dans les logs), mais sans danger.
+Chaque routeur attaché à `websecure` hérite de ce resolver et de ces domaines : les trois wildcards
+sont émis dès qu'un routeur existe sur l'entrypoint. L'ancien routeur générateur
+(`wildcard-generator`, porté par la stack `whoami`) faisait doublon et a été retiré avec cette stack
+(audit de sécurité de décembre 2026).
 
-!!! warning "Règle d'or : `certresolver` + `tls.domains` UNIQUEMENT sur le routeur générateur"
+!!! warning "Règle d'or : `certresolver` + `tls.domains` UNIQUEMENT sur l'entrypoint"
     Un service applicatif doit se contenter de `traefik.enable=true`, sa règle `Host(...)`,
     `entrypoints=websecure`, `tls=true` (nu) et son port — **sans** `tls.certresolver`. Il consomme
     alors le wildcard déjà émis.

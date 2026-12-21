@@ -64,7 +64,7 @@ règle dans `access_control` de `configuration.yaml`. Exemple générique pour u
     Komodo (`komodo.int.vindiesel.vip`) gardait initialement ce double verrou VPN + forward-auth, mais
     est passé à l'authentification **OIDC** native (voir
     [OIDC — Komodo se logue via Authelia](#oidc-komodo-se-logue-via-authelia)) : sa route ne porte plus
-    que `komodo-vpn`, sinon l'utilisateur devrait se logger deux fois (forward-auth puis OIDC). Le
+    que `int-vpn@file`, sinon l'utilisateur devrait se logger deux fois (forward-auth puis OIDC). Le
     middleware `authelia@docker` reste disponible pour protéger d'autres services `*.int` qui n'ont pas
     (ou pas encore) d'intégration OIDC propre. Rappel : la zone `int` exige `userland-proxy: false` pour
     que l'`ipAllowList` voie la vraie IP source — cf.
@@ -168,7 +168,7 @@ Komodo n'utilise **pas** son login intégré : il est client OIDC d'Authelia
 - Komodo : `KOMODO_OIDC_ENABLED=true`, `KOMODO_OIDC_PROVIDER=https://auth.vindiesel.vip`,
   `KOMODO_OIDC_CLIENT_ID/SECRET` (dans `komodo.env`). Callback `…/auth/oidc/callback`.
 - `hmac_secret` OIDC → `AUTHELIA_IDENTITY_PROVIDERS_OIDC_HMAC_SECRET` (`authelia.env`).
-- La route Komodo n'a **plus** `authelia@docker` (l'OIDC fait l'auth) — seulement `komodo-vpn`.
+- La route Komodo n'a **plus** `authelia@docker` (l'OIDC fait l'auth) — seulement `int-vpn@file`.
 
 !!! danger "Clé de signature OIDC = fichier sur l'hôte (hors git), à sauvegarder"
     Authelia signe les jetons OIDC avec une clé RSA privée, montée depuis `/data/authelia/oidc-issuer.pem`.

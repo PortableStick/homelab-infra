@@ -121,18 +121,6 @@ repo = "PortableStick/homelab-infra"
 file_paths = ["hosts/vps-prod/stacks/forgejo/compose.yaml"]
 
 [[stack]]
-name = "whoami"
-description = "Whoami - test"
-deploy = true
-after = ["traefik"]
-tags = ["app"]
-[stack.config]
-server = "Local"
-git_provider = "github.com"
-repo = "PortableStick/homelab-infra"
-file_paths = ["hosts/vps-prod/stacks/whoami/compose.yaml"]
-
-[[stack]]
 name = "traefik-vindiesel"
 description = "Reverse proxy maison"
 deploy = true

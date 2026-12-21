@@ -99,8 +99,4 @@ http:
         servers:
           - url: "http://100.65.11.58:80"
 
-  middlewares:
-    int-vpn:
-      ipAllowList:
-        sourceRange:
-          - "100.64.0.0/10"
+  # int-vpn : défini dans middlewares.yaml (partagé par tous les routeurs VPN-only).
