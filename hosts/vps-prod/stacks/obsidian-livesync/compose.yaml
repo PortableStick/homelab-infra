@@ -21,6 +21,21 @@ services:
       - "traefik.http.routers.obsidian.rule=Host(`obsidian.lucasmasse.net`)"
       - "traefik.http.routers.obsidian.entrypoints=websecure"
       - "traefik.http.routers.obsidian.tls=true"
+      - "traefik.http.routers.obsidian.middlewares=obsidian-ratelimit,obsidian-inflight"
+      # Limitation de débit par IP : large pour la réplication LiveSync (rafales de _bulk_docs),
+      # bloquante pour un essai de mots de passe en masse sur l'auth Basic de CouchDB.
+      - "traefik.http.middlewares.obsidian-ratelimit.ratelimit.average=20"
+      - "traefik.http.middlewares.obsidian-ratelimit.ratelimit.period=1s"
+      - "traefik.http.middlewares.obsidian-ratelimit.ratelimit.burst=100"
+      - "traefik.http.middlewares.obsidian-inflight.inflightreq.amount=30"
+      # Administration CouchDB (Fauxton, config, nœud) : tailnet seulement, jamais sur Internet.
+      # LiveSync n'en a besoin que pour « Check database configuration », à faire depuis le VPN.
+      - "traefik.http.routers.obsidian-admin.rule=Host(`obsidian.lucasmasse.net`) && (PathPrefix(`/_utils`) || PathPrefix(`/_config`) || PathPrefix(`/_node`))"
+      - "traefik.http.routers.obsidian-admin.entrypoints=websecure"
+      - "traefik.http.routers.obsidian-admin.tls=true"
+      - "traefik.http.routers.obsidian-admin.priority=100"
+      - "traefik.http.routers.obsidian-admin.middlewares=int-vpn@file"
+      - "traefik.http.routers.obsidian-admin.service=obsidian"
       - "traefik.http.services.obsidian.loadbalancer.server.port=5984"
 
 networks:

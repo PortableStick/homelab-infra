@@ -29,6 +29,9 @@ services:
       - "traefik.docker.network=proxy"
       - "traefik.http.routers.filestash.rule=Host(`filestash.vindiesel.vip`)"
       - "traefik.http.routers.filestash.entrypoints=web"
+      # Seul le Traefik du VPS (Authelia 2FA) peut joindre ce routeur : voir
+      # hosts/tyron/stacks/traefik/dynamic/middlewares.yaml.
+      - "traefik.http.routers.filestash.middlewares=from-edge@file"
       - "traefik.http.services.filestash.loadbalancer.server.port=8334"
     restart: unless-stopped
     logging:

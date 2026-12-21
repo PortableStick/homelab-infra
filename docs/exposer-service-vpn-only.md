@@ -64,14 +64,14 @@ Dans `hosts/vps-prod/stacks/komodo/compose.yaml`, service `core` :
       - "traefik.http.routers.komodo.rule=Host(`komodo.int.vindiesel.vip`)"
       - "traefik.http.routers.komodo.entrypoints=websecure"
       - "traefik.http.routers.komodo.tls=true"
-      - "traefik.http.routers.komodo.middlewares=komodo-vpn"
-      - "traefik.http.middlewares.komodo-vpn.ipallowlist.sourcerange=100.64.0.0/10"
+      # Middleware partagé, défini une seule fois dans traefik/dynamic/middlewares.yaml
+      - "traefik.http.routers.komodo.middlewares=int-vpn@file"
       - "traefik.http.services.komodo.loadbalancer.server.port=9120"
     ```
 
     !!! warning "Pas de `tls.certresolver` sur ce router"
         Le router est en `tls=true` **nu** : il consomme le wildcard `*.int.vindiesel.vip` déjà émis
-        par le routeur générateur (voir [Reverse proxy & TLS](reverse-proxy-tls.md)). Ne **jamais**
+        par l'entrypoint `websecure` (voir [Reverse proxy & TLS](reverse-proxy-tls.md)). Ne **jamais**
         remettre `tls.certresolver` ici (règle d'or).
 
 - **Déclaration** du réseau externe en bas du fichier :

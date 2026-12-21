@@ -283,6 +283,34 @@ comme tous les noms servis par le Traefik du VPS.
     n'apporterait rien et casserait les clients qui ajoutent des torrents par URL. La protection
     repose entièrement sur Authelia — donc **ne jamais retirer le middleware du routeur**.
 
+!!! danger "Le Traefik de tyron n'accepte que le VPS (`from-edge@file`)"
+    Authelia n'existe que sur le Traefik du VPS. Le Traefik de tyron écoute sur son IP Tailscale
+    sans authentification : sans filtrage, n'importe quel appareil du tailnet joignait ruTorrent
+    (donc l'exécution de commandes via XML-RPC), Sonarr, Prowlarr et Filestash **sans 2FA** :
+
+    ```bash
+    curl -H 'Host: seedbox.vindiesel.vip' http://100.92.25.102/
+    ```
+
+    Les routeurs `seedbox`, `sonarr`, `prowlarr` et `filestash` portent donc le middleware
+    `from-edge@file` (`hosts/tyron/stacks/traefik/dynamic/middlewares.yaml`), qui n'autorise que
+    l'IP Tailscale du VPS (`100.67.165.98`). Jellyfin n'est pas filtré (applis TV en direct).
+
+    **Avant de déployer**, vérifier que Traefik voit bien cette IP et pas la passerelle du bridge
+    Docker (172.x, cas rencontré sur le VPS avec `userland-proxy`). Sur tyron, après une visite de
+    `https://seedbox.vindiesel.vip` :
+
+    ```bash
+    docker logs --tail 20 traefik 2>&1 | grep seedbox   # le 1er champ doit être 100.67.165.98
+    ```
+
+    Si c'est une 172.x : poser `"userland-proxy": false` dans `/etc/docker/daemon.json` (comme
+    `scripts/bootstrap.sh` le fait sur le VPS) avant de déployer, sinon les quatre routeurs
+    répondront 403. Si l'IP Tailscale du VPS change, mettre à jour `middlewares.yaml`.
+
+    En complément, restreindre au niveau des **ACL Tailscale** : seul le VPS doit joindre
+    `tyron:80`.
+
 ## Secrets (SOPS/age)
 
 `secrets/tyron/seedbox.env`, chiffré pour la clé age du dépôt (règle `secrets/tyron/*.env` ajoutée

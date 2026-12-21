@@ -1,0 +1,21 @@
+## Middlewares du Traefik local de tyron, référencés sous le nom `<nom>@file`.
+##
+## from-edge : n'accepte que le Traefik du VPS (son IP Tailscale).
+##
+## Pourquoi : le forward-auth Authelia (2FA) n'est appliqué QUE sur le Traefik du VPS.
+## Ce Traefik écoute sur 100.92.25.102:80 sans authentification : sans ce filtre,
+## n'importe quel appareil du tailnet atteint ruTorrent, Sonarr, Prowlarr et Filestash
+## en direct, avec un simple en-tête Host:, et contourne la 2FA.
+##   curl -H 'Host: seedbox.vindiesel.vip' http://100.92.25.102/
+##
+## Jellyfin n'est PAS filtré : ses applis TV/mobile peuvent le joindre en direct
+## sur le tailnet, et il porte sa propre authentification.
+##
+## À vérifier avant déploiement : l'IP source vue par Traefik doit bien être celle du VPS
+## (et pas la passerelle du bridge Docker, 172.x). Voir docs/seedbox.md.
+http:
+  middlewares:
+    from-edge:
+      ipAllowList:
+        sourceRange:
+          - "100.67.165.98/32"

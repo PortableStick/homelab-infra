@@ -62,9 +62,8 @@ services:
       - "traefik.http.routers.komodo.tls=true"
       # VPN (Tailscale) uniquement : l'auth 2FA est faite par Komodo via OIDC Authelia,
       # donc pas de forward-auth ici (sinon double login).
-      - "traefik.http.routers.komodo.middlewares=komodo-vpn"
+      - "traefik.http.routers.komodo.middlewares=int-vpn@file"
       # N'accepte que les connexions venant de la plage Tailscale
-      - "traefik.http.middlewares.komodo-vpn.ipallowlist.sourcerange=100.64.0.0/10"
       - "traefik.http.services.komodo.loadbalancer.server.port=9120"
     volumes:
       ## Attach the Core / Periphery communication keys

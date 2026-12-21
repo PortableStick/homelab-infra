@@ -1,0 +1,11 @@
+## Middlewares partagés, référencés sous le nom `int-vpn@file`.
+##
+## int-vpn : n'accepte que les connexions venant du tailnet (plage CGNAT Tailscale).
+## Seule définition du parc : remplace les copies identiques qui vivaient dans les
+## labels Docker (komodo-vpn, lldap-vpn, int-vpn@docker de la stack whoami).
+http:
+  middlewares:
+    int-vpn:
+      ipAllowList:
+        sourceRange:
+          - "100.64.0.0/10"

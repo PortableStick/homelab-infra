@@ -115,7 +115,7 @@ cd /etc/komodo
 sudo git clone https://github.com/PortableStick/homelab-infra.git
 ```
 
-**Vérif :** `ls /etc/komodo/homelab-infra/hosts/vps-prod/stacks` liste `acme-dns traefik komodo whoami
+**Vérif :** `ls /etc/komodo/homelab-infra/hosts/vps-prod/stacks` liste `acme-dns traefik komodo
 portfolio forgejo lldap authelia smtp-relay`.
 
 ### 8. Rendre le `compose.env` de Komodo (déchiffrement manuel)
@@ -164,7 +164,7 @@ répond sur `http://<hôte>:9120` (ou via Tailscale). Connexion avec
 
 Une fois Komodo en route, le **resource sync `homelab-infra`** (défini dans `komodo/stacks.toml`)
 applique la configuration et déploie toutes les stacks `[[stack]]` du fichier — sur `vps-prod` :
-`acme-dns`, `traefik`, `portfolio`, `forgejo`, `whoami`, `smtp-relay`, `lldap`, `authelia` (ordre
+`acme-dns`, `traefik`, `portfolio`, `forgejo`, `smtp-relay`, `lldap`, `authelia` (ordre
 géré par les `after`). Les stacks du serveur `docker-vindiesel` (Immich) ne se déploient qu'une fois
 sa Periphery rattachée — voir [Rattacher un hôte (Periphery)](rattacher-hote-periphery.md).
 

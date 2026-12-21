@@ -45,20 +45,27 @@ Ce que fait le hook :
 ```yaml
 name: gitleaks
 on: [push, pull_request]
+# Lecture seule : le scan n'écrit rien dans le dépôt.
+permissions:
+  contents: read
+  pull-requests: read
 jobs:
   scan:
     runs-on: ubuntu-latest
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
         with:
           fetch-depth: 0
-      - uses: gitleaks/gitleaks-action@v2
+      - uses: gitleaks/gitleaks-action@ff98106e4c7b2bc287b24eaf42907196329070c7 # v2
         env:
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
 ```
 
 - Déclenché sur **chaque push et chaque pull request**.
 - `fetch-depth: 0` récupère **tout l'historique** pour que gitleaks scanne aussi les anciens commits.
+- Les actions sont **épinglées par SHA de commit** : un tag (`v4`) peut être déplacé par le
+  mainteneur ou par un attaquant, pas un SHA. Pour monter de version, remplacer le SHA (et le
+  commentaire) par celui du nouveau tag.
 - C'est le filet côté serveur, indépendant du poste de l'auteur (utile si quelqu'un n'a pas activé le
   hook local).
 

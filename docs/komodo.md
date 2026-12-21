@@ -125,7 +125,7 @@ Ce fichier est la **source de vérité** que Komodo applique. Il déclare :
 - Les **stacks** déployées par Komodo, par tag :
     - `edge` : `acme-dns`, `traefik` (serveur `Local`), `traefik-vindiesel` (serveur
       `docker-vindiesel`).
-    - `app` : `portfolio`, `forgejo`, `whoami` (après `traefik`), `immich-1`, `immich-2` (après
+    - `app` : `portfolio`, `forgejo` (après `traefik`), `immich-1`, `immich-2` (après
       `traefik-vindiesel`, serveur `docker-vindiesel`).
     - `auth` : `lldap`, `authelia` (après `traefik`, `lldap`, `smtp-relay`).
     - `infra` : `smtp-relay`.

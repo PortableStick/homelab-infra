@@ -27,7 +27,7 @@ service : [Seedbox](seedbox.md), [Jellyfin](jellyfin.md), [Filestash](filestash.
 ## Réseau Docker
 
 Sur `vps-prod`, toutes les stacks exposées via Traefik (`acme-dns`, `traefik`, `portfolio`, `forgejo`,
-`whoami`, `komodo`, et la stack auth `lldap`/`authelia`/`smtp-relay`) partagent un réseau Docker
+`komodo`, et la stack auth `lldap`/`authelia`/`smtp-relay`) partagent un réseau Docker
 **externe** nommé `frontend` :
 
 ```yaml
@@ -58,7 +58,7 @@ chaque hôte — ces réseaux ne communiquent pas entre eux malgré leur nom ide
 | --- | --- | --- |
 | `vindiesel.vip` | Domaine principal + wildcard `*.vindiesel.vip` (certs Traefik) | `traefik/compose.yaml` |
 | `lucasmasse.net` | Domaine secondaire + wildcard `*.lucasmasse.net` (certs Traefik) | `traefik/compose.yaml` |
-| `int.vindiesel.vip` | Zone **interne VPN-only** + wildcard `*.int.vindiesel.vip`. Tout service sous ce nom pointe vers l'IP Tailscale et n'est joignable que sur le tailnet (voir [Exposer un service en VPN-only](exposer-service-vpn-only.md)) | `whoami/compose.yaml` (générateur), `komodo/compose.yaml` |
+| `int.vindiesel.vip` | Zone **interne VPN-only** + wildcard `*.int.vindiesel.vip`. Tout service sous ce nom pointe vers l'IP Tailscale et n'est joignable que sur le tailnet (voir [Exposer un service en VPN-only](exposer-service-vpn-only.md)) | `traefik/compose.yaml` (entrypoint `websecure`), `komodo/compose.yaml` |
 | `acme.vindiesel.vip` | Zone déléguée à acme-dns pour le challenge ACME | `acme-dns/config.cfg` |
 | `acmens.vindiesel.vip` | Serveur de noms (NS) de la zone acme, pointant vers `116.202.22.50` | `acme-dns/config.cfg` |
 
@@ -80,10 +80,9 @@ Voir [acme-dns](acme-dns.md) pour les enregistrements de délégation exacts à 
 | 80 | TCP | Traefik (HTTP, redirige vers HTTPS) | toutes interfaces | `traefik/compose.yaml` |
 | 443 | TCP | Traefik (HTTPS) | toutes interfaces | `traefik/compose.yaml` |
 
-!!! note "Komodo et whoami ne publient plus de port sur l'hôte"
-    Komodo Core (`9120`) et whoami (anciennement `8081`) **n'exposent plus de port** : leurs blocs
-    `ports:` sont commentés. On les atteint désormais **uniquement via Traefik** (réseau `frontend`) :
-    Komodo sur `komodo.int.vindiesel.vip` en VPN-only, whoami sur ses trois noms de test. Voir
+!!! note "Komodo ne publie plus de port sur l'hôte"
+    Komodo Core (`9120`) **n'expose plus de port** : son bloc `ports:` est commenté. On l'atteint
+    **uniquement via Traefik** (réseau `frontend`), sur `komodo.int.vindiesel.vip` en VPN-only. Voir
     [Exposer un service en VPN-only](exposer-service-vpn-only.md).
 
 !!! warning "acme-dns sur le port 53 et systemd-resolved"
